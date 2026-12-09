@@ -297,6 +297,12 @@ pub fn translate_locale(name: String, locale: &str) -> String {
                     }
                 }
             }
+            // MM Remoto: textos mostram o nome com espaco ("MM Remoto"), nao o interno
+            let app_name = crate::get_app_name();
+            let display = crate::common::get_app_display_name();
+            if app_name != display && s.contains(&app_name) {
+                s = s.replace(&app_name, &display);
+            }
         }
         s
     };

@@ -249,16 +249,17 @@ class MyTheme {
   MyTheme._();
 
   static const Color grayBg = Color(0xFFEFEFF2);
-  static const Color accent = Color(0xFF0071FF);
-  static const Color accent50 = Color(0x770071FF);
-  static const Color accent80 = Color(0xAA0071FF);
+  // MM Remoto: azul e laranja da MM Assistencia Tecnica
+  static const Color accent = Color(0xFF0A5EA8);
+  static const Color accent50 = Color(0x770A5EA8);
+  static const Color accent80 = Color(0xAA0A5EA8);
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
-  static const Color idColor = Color(0xFF00B6F0);
+  static const Color idColor = Color(0xFFF2873A);
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF2C8CFF);
+  static const Color button = Color(0xFF0A5EA8);
   static const Color hoverBorder = Color(0xFF999999);
 
   // ListTile
@@ -1321,7 +1322,7 @@ Color? _msgboxColor(String type) {
   if (type.contains("error") || type == "re-input-password") {
     return Color(0xFFE04F5F);
   }
-  return Color(0xFF2C8CFF);
+  return Color(0xFF0A5EA8);
 }
 
 Widget msgboxIcon(String type) {
@@ -3060,8 +3061,14 @@ int versionCmp(String v1, String v2) {
   return bind.versionToNumber(v: v1) - bind.versionToNumber(v: v2);
 }
 
-String getWindowName({WindowType? overrideType}) {
+// MM Remoto: nome mostrado na tela (o interno "MMRemoto" nao tem espaco)
+String get appDisplayName {
   final name = bind.mainGetAppNameSync();
+  return name == 'MMRemoto' ? 'MM Remoto' : name;
+}
+
+String getWindowName({WindowType? overrideType}) {
+  final name = appDisplayName;
   switch (overrideType ?? kWindowType) {
     case WindowType.Main:
       return name;
