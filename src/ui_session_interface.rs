@@ -1977,7 +1977,11 @@ pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let (sender, mut receiver) = mpsc::unbounded_channel::<Data>();
     *handler.sender.write().unwrap() = Some(sender.clone());
-    let token = LocalConfig::get_option("access_token");
+    // MM Remoto: the login token is for the API server (catalog) only. Our hbbs is the free
+    // server: it ignores the token and does not do the TCP key exchange that a non-empty token
+    // demands ("Failed to secure tcp: deadline has elapsed"). Sending it would also put the
+    // catalog token on an unencrypted socket. So connections go out as if logged out.
+    let token = String::new();
     let key = crate::get_key(false).await;
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if handler.is_port_forward() {
