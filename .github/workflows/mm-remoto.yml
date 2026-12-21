@@ -54,12 +54,19 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      # Direct install: on 2026-12-21 subosito/flutter-action v2.12.0 "succeeded" on Windows
+      # without installing anything. Same folder as the action used, so the next step works.
       - name: Install flutter
-        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          architecture: x64
+        shell: pwsh
+        run: |
+          $dir = "C:\hostedtoolcache\windows\flutter\stable-${{ env.FLUTTER_VERSION }}-x64"
+          git clone --depth 1 --branch ${{ env.FLUTTER_VERSION }} https://github.com/flutter/flutter.git $dir
+          if ($LASTEXITCODE -ne 0) { throw "git clone flutter falhou" }
+          "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "FLUTTER_ROOT=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PUB_CACHE=$dir/.pub-cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & "$dir\bin\flutter.bat" --version
+          if ($LASTEXITCODE -ne 0) { throw "flutter nao rodou" }
 
       - name: Replace engine with rustdesk custom flutter engine
         run: |
