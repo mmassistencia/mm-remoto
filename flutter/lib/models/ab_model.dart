@@ -358,6 +358,141 @@ class AbModel {
 
 // #endregion
 
+// #region MM Remoto: customer groups (shared address books managed in the app)
+  static const mmUnassignedGuid = 'novos';
+
+  /// Whether the current address book is a group that can be renamed/deleted.
+  bool get isCurrentEditableGroup {
+    if (legacyMode.value || current.isPersonal() || !current.fullControl()) {
+      return false;
+    }
+    final guid = current.sharedProfile()?.guid ?? '';
+    return guid.isNotEmpty && guid != mmUnassignedGuid;
+  }
+
+  Future<Map<String, dynamic>> _mmRequest(
+      String method, String path, Map<String, dynamic> body) async {
+    final uri = Uri.parse('${await bind.mainGetApiServer()}/api/mm/$path');
+    var headers = getHttpHeaders();
+    headers['Content-Type'] = "application/json";
+    final data = jsonEncode(body);
+    final http.Response resp;
+    switch (method) {
+      case 'PUT':
+        resp = await http.put(uri, headers: headers, body: data);
+        break;
+      case 'DELETE':
+        resp = await http.delete(uri, headers: headers, body: data);
+        break;
+      default:
+        resp = await http.post(uri, headers: headers, body: data);
+    }
+    final json = _jsonDecodeRespMap(decode_http_response(resp), resp.statusCode);
+    if (json.containsKey('error')) {
+      throw json['error'];
+    }
+    if (resp.statusCode != 200) {
+      throw 'HTTP ${resp.statusCode}';
+    }
+    return json;
+  }
+
+  Future<void> _selectGroup(String name) async {
+    await setCurrentName(name);
+    await bind.setLocalFlutterOption(
+        k: kOptionCurrentAbName, v: _currentName.value);
+  }
+
+  /// Returns null on success, otherwise the error message.
+  Future<String?> createGroup(String name) async {
+    try {
+      final json = await _mmRequest('POST', 'grupo', {'name': name});
+      final profile = AbProfile(json['guid'], json['name'],
+          gFFI.userModel.userName.value, '', ShareRule.fullControl.value, null);
+      addressbooks[profile.name] = Ab(profile, false);
+      await _selectGroup(profile.name);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> renameCurrentGroup(String name) async {
+    final ab = current;
+    final profile = ab.sharedProfile();
+    if (profile == null || !isCurrentEditableGroup) return 'Grupo inválido';
+    try {
+      final oldName = profile.name;
+      final json =
+          await _mmRequest('PUT', 'grupo/${profile.guid}', {'name': name});
+      final newName = json['name'] as String;
+      if (newName != oldName) {
+        profile.name = newName;
+        // Select the new key before dropping the old one, so that the current
+        // address book is never missing.
+        addressbooks[newName] = ab;
+        await _selectGroup(newName);
+        addressbooks.remove(oldName);
+      }
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> deleteCurrentGroup() async {
+    final profile = current.sharedProfile();
+    if (profile == null || !isCurrentEditableGroup) return 'Grupo inválido';
+    try {
+      await _mmRequest('DELETE', 'grupo/${profile.guid}', {});
+      await _selectGroup(_personalAddressBookName);
+      addressbooks.remove(profile.name);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// Groups that the peers of the current address book can be moved to.
+  List<String> groupsToMoveTo() {
+    if (legacyMode.value || !current.canWrite()) return [];
+    final names = addressBooksCanWrite()
+      ..remove(_personalAddressBookName)
+      ..remove(_legacyAddressBookName)
+      ..remove(_currentName.value);
+    names.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return names;
+  }
+
+  Future<String?> movePeersToGroup(List<String> ids, String name) async {
+    final from = current;
+    final to = addressbooks[name];
+    final fromGuid = from.sharedProfile()?.guid;
+    final toGuid = to?.sharedProfile()?.guid;
+    if (to == null || fromGuid == null || toGuid == null) {
+      return 'Grupo inválido';
+    }
+    try {
+      await _mmRequest(
+          'POST', 'mover', {'ids': ids, 'de': fromGuid, 'para': toGuid});
+      // The server also takes the peers out of the unassigned group.
+      final changed = addressbooks.values.where((e) {
+        final guid = e.sharedProfile()?.guid;
+        return guid == fromGuid || guid == toGuid || guid == mmUnassignedGuid;
+      }).toList();
+      for (final ab in changed) {
+        await ab.pullAb(quiet: true);
+      }
+      _refreshTab();
+      _saveCache();
+      _callbackPeerUpdate();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+// #endregion
+
 // #region rule
   List<String> addressBooksCanWrite() {
     List<String> list = [];

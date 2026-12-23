@@ -2,6 +2,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common/widgets/address_book.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
@@ -1231,6 +1232,9 @@ class AddressBookPeerCard extends BasePeerCard {
     if (gFFI.peerTabModel.currentTab == PeerTabIndex.ab.index) {
       addressbooks.remove(gFFI.abModel.currentName.value);
     }
+    if (gFFI.abModel.groupsToMoveTo().isNotEmpty) {
+      menuItems.add(_moveToGroup(peer.id));
+    }
     if (addressbooks.isNotEmpty) {
       menuItems.add(_addToAb(peer));
     }
@@ -1247,6 +1251,18 @@ class AddressBookPeerCard extends BasePeerCard {
   @override
   void _update() =>
       {}; //gFFI.abModel.pullAb(force: ForcePullAb.current, quiet: true);
+
+  MenuEntryBase<String> _moveToGroup(String id) {
+    return MenuEntryButton<String>(
+      childBuilder: (TextStyle? style) => Text(
+        'Mover para...',
+        style: style,
+      ),
+      proc: () => movePeersToGroupDialog([id]),
+      padding: super.menuPadding,
+      dismissOnClicked: true,
+    );
+  }
 
   @protected
   MenuEntryBase<String> _editTagAction(String id) {

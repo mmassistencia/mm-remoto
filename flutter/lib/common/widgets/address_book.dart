@@ -232,7 +232,7 @@ class _AddressBookState extends State<AddressBook> {
     final TextEditingController textEditingController = TextEditingController();
 
     final isOptFixed = isOptionFixed(kOptionCurrentAbName);
-    return DropdownButton2<String>(
+    final dropdown = DropdownButton2<String>(
       value: gFFI.abModel.currentName.value,
       onChanged: isOptFixed
           ? null
@@ -296,6 +296,16 @@ class _AddressBookState extends State<AddressBook> {
         },
       ),
     );
+    return Row(children: [
+      Expanded(child: dropdown),
+      if (!isOptFixed)
+        IconButton(
+          icon: Icon(Icons.create_new_folder_outlined, size: 20),
+          color: MyTheme.accent,
+          tooltip: 'Novo grupo',
+          onPressed: newGroupDialog,
+        ),
+    ]);
   }
 
   Widget _buildTagHeader() {
@@ -423,6 +433,13 @@ class _AddressBookState extends State<AddressBook> {
   void _showMenu(RelativeRect pos) {
     final canWrite = gFFI.abModel.current.canWrite();
     final items = [
+      if (!gFFI.abModel.legacyMode.value)
+        getEntry('Novo grupo', newGroupDialog),
+      if (gFFI.abModel.isCurrentEditableGroup)
+        getEntry('Renomear grupo', renameGroupDialog),
+      if (gFFI.abModel.isCurrentEditableGroup)
+        getEntry('Excluir grupo', deleteGroupDialog),
+      if (!gFFI.abModel.legacyMode.value) MenuEntryDivider<String>(),
       if (canWrite) getEntry(translate("Add ID"), addIdToCurrentAb),
       if (canWrite) getEntry(translate("Add Tag"), abAddTag),
       getEntry(translate("Unselect all tags"), gFFI.abModel.unsetSelectedTags),
@@ -747,6 +764,143 @@ class _AddressBookState extends State<AddressBook> {
       );
     });
   }
+}
+
+// MM Remoto: customer groups.
+void newGroupDialog() => _groupNameDialog(
+    title: 'Novo grupo',
+    initial: '',
+    onSubmit: (name) => gFFI.abModel.createGroup(name));
+
+void renameGroupDialog() => _groupNameDialog(
+    title: 'Renomear grupo',
+    initial: gFFI.abModel.currentName.value,
+    onSubmit: (name) => gFFI.abModel.renameCurrentGroup(name));
+
+void _groupNameDialog(
+    {required String title,
+    required String initial,
+    required Future<String?> Function(String) onSubmit}) {
+  final controller = TextEditingController(text: initial);
+  String? errorMsg;
+  var isInProgress = false;
+  gFFI.dialogManager.show((setState, close, context) {
+    submit() async {
+      if (isInProgress) return;
+      final name = controller.text.trim();
+      if (name.isEmpty) {
+        setState(() => errorMsg = translate('Can not be empty'));
+        return;
+      }
+      setState(() {
+        errorMsg = null;
+        isInProgress = true;
+      });
+      final err = await onSubmit(name);
+      if (err == null) {
+        close();
+        showToast(translate('Successful'));
+        return;
+      }
+      setState(() {
+        errorMsg = err;
+        isInProgress = false;
+      });
+    }
+
+    return CustomAlertDialog(
+      title: Text(title),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 60,
+            decoration: InputDecoration(
+                labelText: 'Nome do cliente',
+                errorText: errorMsg,
+                errorMaxLines: 3),
+          ).workaroundFreezeLinuxMint(),
+          // NOT use Offstage to wrap LinearProgressIndicator
+          if (isInProgress) const LinearProgressIndicator(),
+        ],
+      ),
+      actions: [
+        dialogButton("Cancel", onPressed: close, isOutline: true),
+        dialogButton("OK", onPressed: submit),
+      ],
+      onSubmit: submit,
+      onCancel: close,
+    );
+  });
+}
+
+void deleteGroupDialog() {
+  final name = gFFI.abModel.currentName.value;
+  deleteConfirmDialog(() async {
+    // The group shown in the question must still be the selected one.
+    if (gFFI.abModel.currentName.value != name) return;
+    final err = await gFFI.abModel.deleteCurrentGroup();
+    if (err == null) {
+      showToast(translate('Successful'));
+    } else {
+      BotToast.showText(contentColor: Colors.red, text: err);
+    }
+  }, 'Excluir o grupo "$name"?');
+}
+
+void movePeersToGroupDialog(List<String> ids) {
+  final names = gFFI.abModel.groupsToMoveTo();
+  if (ids.isEmpty || names.isEmpty) return;
+  var isInProgress = false;
+  gFFI.dialogManager.show((setState, close, context) {
+    moveTo(String name) async {
+      if (isInProgress) return;
+      setState(() => isInProgress = true);
+      final err = await gFFI.abModel.movePeersToGroup(ids, name);
+      close();
+      if (err == null) {
+        showToast(translate('Successful'));
+      } else {
+        BotToast.showText(contentColor: Colors.red, text: err);
+      }
+    }
+
+    return CustomAlertDialog(
+      title: Text(ids.length == 1
+          ? 'Mover para qual grupo?'
+          : 'Mover ${ids.length} PCs para qual grupo?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // NOT use Offstage to wrap LinearProgressIndicator
+          if (isInProgress) const LinearProgressIndicator(),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 320),
+            child: SingleChildScrollView(
+              child: Column(
+                children: names
+                    .map((name) => TextButton.icon(
+                          icon: Icon(Icons.folder_outlined, size: 20),
+                          label: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(name,
+                                  overflow: TextOverflow.ellipsis)),
+                          onPressed: isInProgress ? null : () => moveTo(name),
+                        ))
+                    .toList(),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        dialogButton("Cancel", onPressed: close, isOutline: true),
+      ],
+      onCancel: close,
+    );
+  });
 }
 
 class AddressBookTag extends StatelessWidget {

@@ -367,6 +367,7 @@ class _PeerTabPageState extends State<PeerTabPage>
             children: [
               deleteSelection(),
               addSelectionToFav(),
+              moveSelectionToGroup(),
               addSelectionToAb(),
               editSelectionTags(),
             ],
@@ -451,6 +452,25 @@ class _PeerTabPageState extends State<PeerTabPage>
           showToast(translate('Successful'));
         },
         child: Icon(PeerTabModel.icons[PeerTabIndex.fav.index]),
+      ).marginOnly(left: !(isDesktop || isWebDesktop) ? 11 : 6),
+    );
+  }
+
+  Widget moveSelectionToGroup() {
+    final model = Provider.of<PeerTabModel>(context);
+    return Offstage(
+      offstage: !gFFI.userModel.isLogin ||
+          model.currentTab != PeerTabIndex.ab.index ||
+          gFFI.abModel.groupsToMoveTo().isEmpty,
+      child: _hoverAction(
+        context: context,
+        toolTip: 'Mover para...',
+        onTap: () {
+          final ids = model.selectedPeers.map((e) => e.id).toList();
+          movePeersToGroupDialog(ids);
+          model.setMultiSelectionMode(false);
+        },
+        child: Icon(Icons.drive_file_move_outline),
       ).marginOnly(left: !(isDesktop || isWebDesktop) ? 11 : 6),
     );
   }
