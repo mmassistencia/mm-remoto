@@ -107,15 +107,17 @@ function Roda($nome = 'Atualizador MM', $max = 420) {
 function Gancho($x) { Set-Content "$dados\teste.txt" $x -Encoding ASCII }
 function Socorro { [bool](Get-ScheduledTask 'Atualizador MM - terminar troca' -ErrorAction SilentlyContinue) }
 # Quanto tempo a porta de conexao direta do MM Remoto (21200; a 21118 e do servidor de teste) fica sem atender: tempo fora do ar visto de fora
+# Conta o maior intervalo entre duas respostas seguidas: o Windows insiste uns 2 s antes de dar a conexao como recusada, e uma
+# queda menor que isso nao apareceria como falha.
 function Vigia-Porta {
   Remove-Item "$t\fim-porta" -ErrorAction SilentlyContinue
-  $script:vigia = Start-Job { $w = [Diagnostics.Stopwatch]::StartNew(); $caiu = -1; $fora = 0
+  $script:vigia = Start-Job { $w = [Diagnostics.Stopwatch]::StartNew(); $ultima = -1; $fora = 0; $ok = $false
     while (-not (Test-Path C:\mmteste\fim-porta)) {
       $ok = $false; $c = New-Object Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1', 21200); $ok = $true } catch { } finally { $c.Close() }
-      $a = $w.Elapsed.TotalSeconds; if (-not $ok -and $caiu -lt 0) { $caiu = $a } elseif ($ok -and $caiu -ge 0) { $fora = [math]::Max($fora, $a - $caiu); $caiu = -1 }
-      Start-Sleep -Milliseconds 200
+      $a = $w.Elapsed.TotalSeconds; if ($ok) { if ($ultima -ge 0) { $fora = [math]::Max($fora, $a - $ultima) }; $ultima = $a }
+      Start-Sleep -Milliseconds 100
     }
-    if ($caiu -ge 0) { 999 } else { [math]::Round($fora, 1) } }
+    if (-not $ok -or $ultima -lt 0) { 999 } else { [math]::Round($fora, 1) } }
   Start-Sleep 4
 }
 function Fim-Vigia { Start-Sleep 6; Set-Content "$t\fim-porta" 1; [double](Receive-Job $script:vigia -Wait) }
@@ -216,7 +218,7 @@ if ($Grupo -eq 'C') {
   Confere 'versao que nao abre: recusa antes de parar o servico' ((Roda) -eq 40 -and (Get-CimInstance Win32_Service -Filter "Name='MMRemoto'").ProcessId -eq $pid0); Ultimas 1
   Novo-Pacote 32 'cai'; Publica 32; Confere 'versao que liga e cai: volta sozinha' ((Roda) -eq 51); Ultimas 3; Inteiro 'depois da volta' 0
   Confere 'segunda tentativa: volta de novo' ((Roda) -eq 51); Confere 'terceira vez nao tenta' ((Roda) -eq 10); Inteiro 'depois das 2 tentativas' 0
-  Novo-Pacote 33 'semconexao'; Publica 33; Vigia-Porta; Confere 'versao que liga mas nao conecta: volta sozinha' ((Roda) -eq 51); $f = Fim-Vigia; Confere 'fora do ar ate 60 s mesmo nesse caso' ($f -gt 0 -and $f -le 60) "($f s, medido pela porta)"; Ultimas 3; Inteiro 'depois da volta' 0
+  Novo-Pacote 33 'semconexao'; Publica 33; Vigia-Porta; Confere 'versao que liga mas nao conecta: volta sozinha' ((Roda) -eq 51); $f = Fim-Vigia; Confere 'fora do ar ate 60 s mesmo nesse caso' ($f -ge 5 -and $f -le 60) "($f s, medido pela porta)"; Ultimas 3; Inteiro 'depois da volta' 0
 
   Titulo 'conexao de verdade'
   $velhoDir = "$t\tec-velho"; robocopy $app $velhoDir /E /NFL /NDL /NJH /NJS | Out-Null   # tecnico com a versao antiga
@@ -320,7 +322,7 @@ if ($Grupo -eq 'D') {
   Confere 'CPU da atualizacao ate 30 s' ($m.Cpu -le 30) "($([math]::Round($m.Cpu,1)) s)"
   Confere 'memoria da atualizacao ate 120 MB' ($m.MB -le 120) "($([math]::Round($m.MB,1)) MB)"
   $fora = [double](Select-String -Path "$dados\registro.txt" -Pattern 'servico parado por ([\d.]+) s' | Select-Object -Last 1).Matches[0].Groups[1].Value
-  Confere 'MM Remoto fora do ar ate 60 s' ($fora -le 60 -and $porta -gt 0 -and $porta -le 60) "(servico parado $fora s; porta sem atender $porta s)"
+  Confere 'MM Remoto fora do ar ate 60 s' ($fora -le 60 -and $porta -ge $fora -and $porta -le 60) "(servico parado $fora s; porta sem atender $porta s)"
   Diz "medida espaco usado no pico: $([math]::Round(($antes-$min)/1MB)) MB; guardado depois: $([math]::Round(($antes-(Get-PSDrive C).Free)/1MB)) MB"
 
   Titulo 'atualizacao do proprio atualizador'
