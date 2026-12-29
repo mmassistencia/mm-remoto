@@ -38,6 +38,7 @@ import 'desktop/pages/remote_page.dart' as desktop_remote;
 import 'desktop/pages/file_manager_page.dart' as desktop_file_manager;
 import 'desktop/pages/view_camera_page.dart' as desktop_view_camera;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
+import 'mm_marca.dart';
 import 'models/model.dart';
 import 'models/platform_model.dart';
 
@@ -167,7 +168,7 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   final Color? divider;
 
   static final light = ColorThemeExtension(
-    border: Color(0xFFCCCCCC),
+    border: MM.linhaClaro,
     border2: Color(0xFFBBBBBB),
     border3: Colors.black26,
     highlight: Color(0xFFE5E5E5),
@@ -181,7 +182,7 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   );
 
   static final dark = ColorThemeExtension(
-    border: Color(0xFF555555),
+    border: MM.linhaEscuro,
     border2: Color(0xFFE5E5E5),
     border3: Colors.white24,
     highlight: Color(0xFF3F3F3F),
@@ -248,18 +249,18 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
 class MyTheme {
   MyTheme._();
 
-  static const Color grayBg = Color(0xFFEFEFF2);
+  static const Color grayBg = MM.painel;
   // MM Remoto: azul e laranja da MM Assistencia Tecnica
-  static const Color accent = Color(0xFF0A5EA8);
-  static const Color accent50 = Color(0x770A5EA8);
-  static const Color accent80 = Color(0xAA0A5EA8);
+  static const Color accent = MM.azul;
+  static const Color accent50 = Color(0x770F62A8);
+  static const Color accent80 = Color(0xAA0F62A8);
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
-  static const Color idColor = Color(0xFFF2873A);
+  static const Color idColor = MM.laranja;
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF0A5EA8);
+  static const Color button = MM.azul;
   static const Color hoverBorder = Color(0xFF999999);
 
   // ListTile
@@ -402,13 +403,13 @@ class MyTheme {
           )
         : null,
     textTheme: const TextTheme(
-        titleLarge: TextStyle(fontSize: 19, color: Colors.black87),
-        titleSmall: TextStyle(fontSize: 14, color: Colors.black87),
-        bodySmall: TextStyle(fontSize: 12, color: Colors.black87, height: 1.25),
-        bodyMedium:
-            TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
+        titleLarge: TextStyle(fontSize: 19, color: MM.titulo),
+        titleSmall: TextStyle(fontSize: 14, color: MM.texto),
+        bodySmall: TextStyle(fontSize: 12, color: MM.texto, height: 1.25),
+        bodyMedium: TextStyle(fontSize: 14, color: MM.texto, height: 1.25),
         labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
     cardColor: grayBg,
+    dividerColor: MM.linhaClaro,
     hintColor: Color(0xFFAAAAAA),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
@@ -430,7 +431,8 @@ class MyTheme {
         : mobileTextButtonTheme,
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: MyTheme.accent,
+        backgroundColor: MM.laranja,
+        foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
@@ -453,7 +455,7 @@ class MyTheme {
         style:
             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
     colorScheme: ColorScheme.light(
-        primary: Colors.blue, secondary: accent, background: grayBg),
+        primary: accent, secondary: accent, background: grayBg),
     popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         shape: RoundedRectangleBorder(
@@ -473,8 +475,8 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    scaffoldBackgroundColor: MM.fundoEscuro,
+    dialogBackgroundColor: MM.fundoEscuro,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -484,14 +486,14 @@ class MyTheme {
         borderRadius: BorderRadius.circular(18.0),
         side: BorderSide(
           width: 1,
-          color: Color(0xFF24252B),
+          color: MM.linhaEscuro,
         ),
       ),
     ),
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: Color(0xFF24252B),
+            fillColor: MM.campoEscuro,
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
@@ -500,17 +502,20 @@ class MyTheme {
           )
         : null,
     textTheme: const TextTheme(
-      titleLarge: TextStyle(fontSize: 19),
-      titleSmall: TextStyle(fontSize: 14),
-      bodySmall: TextStyle(fontSize: 12, height: 1.25),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.25),
+      titleLarge: TextStyle(fontSize: 19, color: MM.textoEscuro),
+      titleSmall: TextStyle(fontSize: 14, color: MM.textoEscuro),
+      bodySmall:
+          TextStyle(fontSize: 12, color: MM.textoEscuro, height: 1.25),
+      bodyMedium:
+          TextStyle(fontSize: 14, color: MM.textoEscuro, height: 1.25),
       labelLarge: TextStyle(
         fontSize: 16.0,
         fontWeight: FontWeight.bold,
-        color: accent80,
+        color: MM.destaqueEscuro,
       ),
     ),
-    cardColor: Color(0xFF24252B),
+    cardColor: MM.painelEscuro,
+    dividerColor: MM.linhaEscuro,
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -533,7 +538,7 @@ class MyTheme {
         : mobileTextButtonTheme,
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: MyTheme.accent,
+        backgroundColor: MM.laranja,
         foregroundColor: Colors.white,
         disabledForegroundColor: Colors.white70,
         disabledBackgroundColor: Colors.white10,
@@ -544,7 +549,7 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Color(0xFF24252B),
+        backgroundColor: MM.painelEscuro,
         side: BorderSide(color: Colors.white12, width: 0.5),
         disabledForegroundColor: Colors.white70,
         foregroundColor: Colors.white70,
@@ -561,9 +566,9 @@ class MyTheme {
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
+      primary: MM.destaqueEscuro,
       secondary: accent,
-      background: Color(0xFF24252B),
+      background: MM.painelEscuro,
     ),
     popupMenuTheme: PopupMenuThemeData(
         shape: RoundedRectangleBorder(
@@ -1317,12 +1322,12 @@ Color? _msgboxColor(String type) {
     return Color(0xFFAD448E);
   }
   if (type.contains("success")) {
-    return Color(0xFF32bea6);
+    return MM.verde;
   }
   if (type.contains("error") || type == "re-input-password") {
     return Color(0xFFE04F5F);
   }
-  return Color(0xFF0A5EA8);
+  return MM.azul;
 }
 
 Widget msgboxIcon(String type) {

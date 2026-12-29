@@ -1973,7 +1973,17 @@ pub fn uninstall_me(kill_self: bool) -> ResultType<()> {
             }
         }
     }
-    run_cmds(get_uninstall(kill_self, true)?, true, "uninstall")
+    // MM Remoto: the MM installer creates these two shortcuts; the PC key stays on purpose,
+    // so the same ID can be registered again after a reinstall.
+    let mm_shortcuts = "
+    if exist \"%PUBLIC%\\Desktop\\MM Remoto.lnk\" del /f /q \"%PUBLIC%\\Desktop\\MM Remoto.lnk\"
+    if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\MM Remoto.lnk\" del /f /q \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\MM Remoto.lnk\"
+    ";
+    run_cmds(
+        format!("{}{mm_shortcuts}", get_uninstall(kill_self, true)?),
+        true,
+        "uninstall",
+    )
 }
 
 fn write_vbs(cmds: String, tip: &str) -> ResultType<PathBuf> {
