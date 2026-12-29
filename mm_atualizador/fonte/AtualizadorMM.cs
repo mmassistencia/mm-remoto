@@ -767,15 +767,20 @@ static class MMRemoto
         int pid, agora;
         if (Win.EstadoServico(Servico, out pid) != 4) return "servico nao ficou ligado";
         Stopwatch t = Stopwatch.StartNew();
+        bool? visto = null;
         while (t.Elapsed.TotalSeconds < 60)
         {
             Thread.Sleep(2000);
             if (Win.EstadoServico(Servico, out agora) != 4 || agora != pid) return "servico caiu depois de " + (int)t.Elapsed.TotalSeconds + " s";
+            // O servidor considera ligado quem falou com ele nos ultimos 30 s: antes disso a resposta ainda e da versao anterior.
+            // Quem nao aparece ate 50 s volta logo, para o PC nao passar de 60 s sem acesso.
+            if (st["visivel"] != "1" || visto == true || t.Elapsed.TotalSeconds < 35) continue;
+            visto = Rede.Visivel(st["id"]);
+            if (visto == false && t.Elapsed.TotalSeconds > 50) return "liga, mas nao aparece no servidor de conexao";
         }
         if (Id() != st["id"]) return "o ID mudou ou nao respondeu";
         if (st["visivel"] != "1") return null;
-        // O servidor considera ligado quem falou com ele nos ultimos 30 s; ja se passaram 60
-        bool? visto = Visto(st["id"], 60);
+        if (visto != true) visto = Visto(st["id"], 20); // sem resposta do servidor ate aqui: da mais um tempo
         if (Win.EstadoServico(Servico, out agora) != 4 || agora != pid) return "servico caiu";
         return visto == true ? null : visto == false ? "liga, mas nao aparece no servidor de conexao" : "?";
     }

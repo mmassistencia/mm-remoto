@@ -105,6 +105,19 @@ function Roda($nome = 'Atualizador MM', $max = 420) {
 }
 function Gancho($x) { Set-Content "$dados\teste.txt" $x -Encoding ASCII }
 function Socorro { [bool](Get-ScheduledTask 'Atualizador MM - terminar troca' -ErrorAction SilentlyContinue) }
+# Quanto tempo a porta de conexao direta do MM Remoto (21118) fica sem atender: tempo fora do ar visto de fora
+function Vigia-Porta {
+  Remove-Item "$t\fim-porta" -ErrorAction SilentlyContinue
+  $script:vigia = Start-Job { $w = [Diagnostics.Stopwatch]::StartNew(); $caiu = -1; $fora = 0
+    while (-not (Test-Path C:\mmteste\fim-porta)) {
+      $ok = $false; $c = New-Object Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1', 21118); $ok = $true } catch { } finally { $c.Close() }
+      $a = $w.Elapsed.TotalSeconds; if (-not $ok -and $caiu -lt 0) { $caiu = $a } elseif ($ok -and $caiu -ge 0) { $fora = [math]::Max($fora, $a - $caiu); $caiu = -1 }
+      Start-Sleep -Milliseconds 200
+    }
+    if ($caiu -ge 0) { 999 } else { [math]::Round($fora, 1) } }
+  Start-Sleep 4
+}
+function Fim-Vigia { Start-Sleep 6; Set-Content "$t\fim-porta" 1; [double](Receive-Job $script:vigia -Wait) }
 function Ultimas($n = 4) { Get-Content "$dados\registro.txt" -Tail $n | ForEach-Object { Diz "         | $_" } }
 function Inteiro($nome, $serie) {
   $ok = (Serie) -eq $serie -and (Servico) -eq 'Running' -and (Invoke-MM --get-id) -eq $script:id -and (Identidade) -eq $script:ident -and -not (Test-Path "$app.nova") -and -not (Test-Path "$app.ruim") -and -not (Socorro) -and -not (Test-Path "$dados\privado")
@@ -202,7 +215,7 @@ if ($Grupo -eq 'C') {
   Confere 'versao que nao abre: recusa antes de parar o servico' ((Roda) -eq 40 -and (Get-CimInstance Win32_Service -Filter "Name='MMRemoto'").ProcessId -eq $pid0); Ultimas 1
   Novo-Pacote 32 'cai'; Publica 32; Confere 'versao que liga e cai: volta sozinha' ((Roda) -eq 51); Ultimas 3; Inteiro 'depois da volta' 0
   Confere 'segunda tentativa: volta de novo' ((Roda) -eq 51); Confere 'terceira vez nao tenta' ((Roda) -eq 10); Inteiro 'depois das 2 tentativas' 0
-  Novo-Pacote 33 'semconexao'; Publica 33; Confere 'versao que liga mas nao conecta: volta sozinha' ((Roda) -eq 51); Ultimas 3; Inteiro 'depois da volta' 0
+  Novo-Pacote 33 'semconexao'; Publica 33; Vigia-Porta; Confere 'versao que liga mas nao conecta: volta sozinha' ((Roda) -eq 51); $f = Fim-Vigia; Confere 'fora do ar ate 60 s mesmo nesse caso' ($f -gt 0 -and $f -le 60) "($f s, medido pela porta)"; Ultimas 3; Inteiro 'depois da volta' 0
 
   Titulo 'conexao de verdade'
   $velhoDir = "$t\tec-velho"; robocopy $app $velhoDir /E /NFL /NDL /NJH /NJS | Out-Null   # tecnico com a versao antiga
@@ -298,13 +311,13 @@ if ($Grupo -eq 'D') {
   Confere 'em repouso, nenhum processo' (-not (Get-Process AtualizadorMM -ErrorAction SilentlyContinue))
   Novo-Pacote 42; Publica 42; $zipMB = (Get-Item "$web\mm-remoto-42.zip").Length / 1MB; $antes = (Get-PSDrive C).Free
   $job = Start-Job { $m = [long]::MaxValue; while (-not (Test-Path C:\mmteste\fim)) { $m = [math]::Min($m, (New-Object IO.DriveInfo 'C').AvailableFreeSpace); Start-Sleep -Milliseconds 200 }; $m }; Start-Sleep 4
-  $m = Mede '--agora'; Set-Content "$t\fim" 1; $min = Receive-Job $job -Wait
+  Vigia-Porta; $m = Mede '--agora'; $porta = Fim-Vigia; Set-Content "$t\fim" 1; $min = Receive-Job $job -Wait
   Confere 'atualizacao completa' ($m.Codigo -eq 0) "(codigo $($m.Codigo), $([math]::Round($m.Seg)) s no total)"; Ultimas 4; Inteiro 'depois da atualizacao medida' 42
   Confere 'pacote ate 50 MB' ($zipMB -le 50) "($([math]::Round($zipMB,1)) MB)"
   Confere 'CPU da atualizacao ate 30 s' ($m.Cpu -le 30) "($([math]::Round($m.Cpu,1)) s)"
   Confere 'memoria da atualizacao ate 120 MB' ($m.MB -le 120) "($([math]::Round($m.MB,1)) MB)"
   $fora = [double](Select-String -Path "$dados\registro.txt" -Pattern 'servico parado por ([\d.]+) s' | Select-Object -Last 1).Matches[0].Groups[1].Value
-  Confere 'MM Remoto fora do ar ate 60 s' ($fora -le 60) "($fora s)"
+  Confere 'MM Remoto fora do ar ate 60 s' ($fora -le 60 -and $porta -gt 0 -and $porta -le 60) "(servico parado $fora s; porta sem atender $porta s)"
   Diz "medida espaco usado no pico: $([math]::Round(($antes-$min)/1MB)) MB; guardado depois: $([math]::Round(($antes-(Get-PSDrive C).Free)/1MB)) MB"
 
   Titulo 'atualizacao do proprio atualizador'
