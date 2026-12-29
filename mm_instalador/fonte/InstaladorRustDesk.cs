@@ -118,19 +118,20 @@ static class Instalacao
     public static string Executar(Action<int> etapa)
     {
         etapa(0);
-        if (File.Exists(RdPath)) return SoTrocar(etapa);
+        // Instalacao que parou no meio ou nao conseguiu cadastrar: a senha se perdeu, entao refaz do ponto de configurar
+        if (File.Exists(RdPath) && !File.Exists(Pendente)) return SoTrocar(etapa);
+        try { ChavePc(); File.WriteAllText(Pendente, ""); } catch { } // ChavePc cria a pasta privada
         byte[][] configAntiga = null;
+        // Quem ja tinha o RustDesk da MM continua com o mesmo ID no MM Remoto
+        if (File.Exists(RdAntigo)) configAntiga = LerConfigAntiga();
         string aberto = null;
-        if (!File.Exists(RdPath))
+        if (!Instalado)
         {
-            // Quem ja tinha o RustDesk da MM continua com o mesmo ID no MM Remoto
-            if (File.Exists(RdAntigo)) configAntiga = LerConfigAntiga();
-
             aberto = ExtrairPacote(true);
             string programa = Path.Combine(aberto, "MMRemoto.exe");
             Process.Start(new ProcessStartInfo(programa, "--silent-install") { UseShellExecute = false });
             int tentativas = 0;
-            while (!File.Exists(RdPath))
+            while (!Instalado)
             {
                 Thread.Sleep(2000);
                 if (++tentativas > 60) throw new Exception("A instalação não terminou em 2 minutos.");
@@ -177,6 +178,7 @@ static class Instalacao
         string id = Rd("--get-id").Trim();
         if (id.Length == 0) throw new Exception("Não foi possível ler o ID deste computador.");
         Cadastrado = Cadastrar(id, senha);
+        if (Cadastrado) try { File.Delete(Pendente); } catch { }
         try { if (aberto != null) Directory.Delete(Path.GetDirectoryName(aberto), true); } catch { }
         InstalarAtualizador(); // por ultimo: se falhar, o acesso remoto ja esta pronto
         return id;
@@ -206,6 +208,22 @@ static class Instalacao
         string id = Rd("--get-id").Trim();
         if (id.Length == 0 && r != 20) throw new Exception("Não foi possível ler o ID deste computador.");
         return id;
+    }
+
+    // O servico e criado depois da copia dos arquivos: sem ele, a copia pode ter parado no meio
+    static bool Instalado
+    {
+        get
+        {
+            using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + Servico))
+                return k != null && File.Exists(RdPath);
+        }
+    }
+
+    // Existe enquanto a primeira instalacao deste PC nao chegou ao cadastro no servidor
+    static string Pendente
+    {
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "MM Remoto", "privado", "cadastro-pendente"); }
     }
 
     static string Atualizador { get { return Path.Combine(ProgramFiles, "Atualizador MM", "AtualizadorMM.exe"); } }

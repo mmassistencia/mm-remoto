@@ -293,8 +293,14 @@ if ($Grupo -eq 'D') {
   $sobra = @(Get-ScheduledTask | Where-Object TaskName -like 'Atualizador MM*').Count
   Confere 'desinstalar o MM Remoto: o atualizador sai junto, sem tarefa nem pasta' (-not $sobra -and -not (Test-Path $atu) -and -not (Test-Path "$app.anterior") -and -not (Test-Path $app)) "(tarefas $sobra, pasta $(Test-Path $atu))"
   Confere 'chave do PC mantida' (Test-Path "$env:ProgramData\MM Remoto\privado\chave-pc.txt")
+  $pend = "$env:ProgramData\MM Remoto\privado\cadastro-pendente"; Confere 'cadastro feito nao deixa pendencia' (-not (Test-Path $pend))
+  Set-Content "$web\sem-cadastro.txt" 1; $r = Roda-Instalador; Confere 'servidor recusa o cadastro: o instalador avisa' ($r -eq 2 -and (Cadastros) -eq 1 -and (Test-Path $pend)) "(codigo $r, cadastros $(Cadastros))"; $idAntes = Invoke-MM --get-id
+  Remove-Item "$web\sem-cadastro.txt"; $r = Roda-Instalador; Confere 'abrir de novo cadastra, com o mesmo ID' ($r -eq 0 -and (Cadastros) -eq 2 -and (Invoke-MM --get-id) -eq $idAntes -and -not (Test-Path $pend)) "(codigo $r, cadastros $(Cadastros))"
+  sc.exe stop MMRemoto | Out-Null; Start-Sleep 3; Get-Process MMRemoto -ErrorAction SilentlyContinue | Stop-Process -Force; sc.exe delete MMRemoto | Out-Null; Set-Content $pend ''; Remove-Item "$app\flutter_windows.dll"
+  $r = Roda-Instalador; Confere 'instalacao parada no meio da copia: abrir de novo completa' ($r -eq 0 -and (Cadastros) -eq 3 -and (Test-Path "$app\flutter_windows.dll") -and (Servico) -eq 'Running' -and -not (Test-Path $pend)) "(codigo $r, cadastros $(Cadastros), servico $(Servico))"
+  Desinstala-MM; $null = Roda; for ($i = 0; $i -lt 20 -and (Test-Path $atu); $i++) { Start-Sleep 1 }
   Instala-MM $Velho; Configura-MM; Marca-Identidade; $r = Roda-Instalador
-  Confere 'PC com a versao antiga: troca so o programa' ($r -eq 0 -and (Cadastros) -eq 1) "(codigo $r, cadastros $(Cadastros))"; Inteiro 'mesmo ID, senha e chave' 41; Ultimas 4; Calma-Tarefa
+  Confere 'PC com a versao antiga: troca so o programa' ($r -eq 0 -and (Cadastros) -eq 3) "(codigo $r, cadastros $(Cadastros))"; Inteiro 'mesmo ID, senha e chave' 41; Ultimas 4; Calma-Tarefa
 
   Titulo 'medidas'
   Publica 41

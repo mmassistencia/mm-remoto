@@ -42,6 +42,7 @@ static class ServidorTeste
         if (nome.StartsWith("api/", StringComparison.Ordinal))
         {
             string corpo = new StreamReader(c.Request.InputStream).ReadToEnd();
+            if (nome == "api/mm/registrar" && File.Exists(Path.Combine(pasta, "sem-cadastro.txt"))) { c.Response.StatusCode = 500; c.Response.Close(); return; }
             if (nome == "api/mm/registrar") File.AppendAllText(Path.Combine(pasta, "cadastros.txt"), corpo + "\r\n");
             byte[] ok = System.Text.Encoding.ASCII.GetBytes("{}");
             c.Response.ContentType = "application/json"; c.Response.OutputStream.Write(ok, 0, ok.Length); c.Response.Close(); return;
