@@ -272,7 +272,8 @@ if ($Grupo -eq 'D') {
   # O instalador fala com o endereco fixo da MM: aqui esse endereco passa a ser esta propria maquina.
   # O bloqueio de saida continua ligado: se o endereco nao ficar preso aqui, a conexao falha em vez de sair.
   # Na placa interna: na principal, o Windows desligaria a configuracao automatica e a maquina ficaria sem rede.
-  New-NetIPAddress -InterfaceIndex 1 -IPAddress 164.152.242.88 -PrefixLength 32 | Out-Null; Start-Sleep 5
+  try { New-NetIPAddress -InterfaceIndex 1 -IPAddress 164.152.242.88 -PrefixLength 32 -PolicyStore ActiveStore | Out-Null }
+  catch { netsh interface ipv4 add address 1 164.152.242.88 255.255.255.255 | Out-Null }; Start-Sleep 5
   $c = New-Object Net.Sockets.TcpClient; $c.Connect('164.152.242.88', 443); $daqui = $c.Client.LocalEndPoint.Address.ToString() -eq '164.152.242.88'
   $c.ReceiveTimeout = $c.SendTimeout = 20000; $tls = New-Object Net.Security.SslStream $c.GetStream(); $tls.AuthenticateAsClient('atualizador.teste'); $meu = $tls.RemoteCertificate.GetCertHashString() -eq $cert.Thumbprint; $c.Close()
   Diz "         | conexao saiu do proprio endereco: $daqui; certificado de teste: $meu"
