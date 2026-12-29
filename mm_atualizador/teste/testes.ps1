@@ -55,7 +55,7 @@ function Instala-MM($pacote) {
   if ((Servico) -ne 'Running') { throw 'MM Remoto nao instalou' }
 }
 function Configura-MM {
-  foreach ($o in @('custom-rendezvous-server', $ip), @('relay-server', $ip), @('key', $chave), @('api-server', 'https://remoto.mmassistencia.com.br'), @('direct-server', 'Y'), @('verification-method', 'use-both-passwords')) { [void](Invoke-MM --option $o[0] $o[1]) }
+  foreach ($o in @('custom-rendezvous-server', $ip), @('relay-server', $ip), @('key', $chave), @('api-server', 'https://remoto.mmassistencia.com.br'), @('direct-server', 'Y'), @('direct-access-port', '21200'), @('verification-method', 'use-both-passwords')) { [void](Invoke-MM --option $o[0] $o[1]) }
   $script:senhaTeste = [guid]::NewGuid().ToString('N').Substring(0, 16)
   for ($i = 0; $i -lt 10 -and (Invoke-MM --password $senhaTeste) -notmatch 'Done'; $i++) { Start-Sleep 3 }
   Restart-Service MMRemoto; Start-Sleep 12
@@ -106,12 +106,12 @@ function Roda($nome = 'Atualizador MM', $max = 420) {
 }
 function Gancho($x) { Set-Content "$dados\teste.txt" $x -Encoding ASCII }
 function Socorro { [bool](Get-ScheduledTask 'Atualizador MM - terminar troca' -ErrorAction SilentlyContinue) }
-# Quanto tempo a porta de conexao direta do MM Remoto (21118) fica sem atender: tempo fora do ar visto de fora
+# Quanto tempo a porta de conexao direta do MM Remoto (21200; a 21118 e do servidor de teste) fica sem atender: tempo fora do ar visto de fora
 function Vigia-Porta {
   Remove-Item "$t\fim-porta" -ErrorAction SilentlyContinue
   $script:vigia = Start-Job { $w = [Diagnostics.Stopwatch]::StartNew(); $caiu = -1; $fora = 0
     while (-not (Test-Path C:\mmteste\fim-porta)) {
-      $ok = $false; $c = New-Object Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1', 21118); $ok = $true } catch { } finally { $c.Close() }
+      $ok = $false; $c = New-Object Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1', 21200); $ok = $true } catch { } finally { $c.Close() }
       $a = $w.Elapsed.TotalSeconds; if (-not $ok -and $caiu -lt 0) { $caiu = $a } elseif ($ok -and $caiu -ge 0) { $fora = [math]::Max($fora, $a - $caiu); $caiu = -1 }
       Start-Sleep -Milliseconds 200
     }
@@ -271,9 +271,11 @@ if ($Grupo -eq 'D') {
   Desinstala-MM
   # O instalador fala com o endereco fixo da MM: aqui esse endereco passa a ser esta propria maquina.
   # O bloqueio de saida continua ligado: se o endereco nao ficar preso aqui, a conexao falha em vez de sair.
-  New-NetIPAddress -InterfaceIndex $placa -IPAddress 164.152.242.88 -PrefixLength 32 -SkipAsSource $true | Out-Null; Start-Sleep 5
+  # Na placa interna: na principal, o Windows desligaria a configuracao automatica e a maquina ficaria sem rede.
+  New-NetIPAddress -InterfaceIndex 1 -IPAddress 164.152.242.88 -PrefixLength 32 | Out-Null; Start-Sleep 5
   $c = New-Object Net.Sockets.TcpClient; $c.Connect('164.152.242.88', 443); $daqui = $c.Client.LocalEndPoint.Address.ToString() -eq '164.152.242.88'
-  $tls = New-Object Net.Security.SslStream $c.GetStream(); $tls.AuthenticateAsClient('atualizador.teste'); $meu = $tls.RemoteCertificate.GetCertHashString() -eq $cert.Thumbprint; $c.Close()
+  $c.ReceiveTimeout = $c.SendTimeout = 20000; $tls = New-Object Net.Security.SslStream $c.GetStream(); $tls.AuthenticateAsClient('atualizador.teste'); $meu = $tls.RemoteCertificate.GetCertHashString() -eq $cert.Thumbprint; $c.Close()
+  Diz "         | conexao saiu do proprio endereco: $daqui; certificado de teste: $meu"
   if (-not ($daqui -and $meu)) { throw 'o endereco da MM nao esta preso nesta maquina' }
   Confere 'endereco da MM preso nesta maquina, com o bloqueio de saida ligado' $true
   Novo-Pacote 41; New-Item -ItemType Directory "$t\inst" | Out-Null; Copy-Item "$web\mm-remoto-41.zip" "$t\inst"; Publica 41 @{} 'k1' 'mm-remoto' "$t\inst\mm-remoto.txt"
