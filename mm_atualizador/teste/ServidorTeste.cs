@@ -30,7 +30,7 @@ static class ServidorTeste
         new Thread(delegate()
         {
             long n = 0; byte[] b = new byte[65536];
-            try { for (int k; (k = x.GetStream().Read(b, 0, b.Length)) > 0; ) { n += k; y.GetStream().Write(b, 0, k); } } catch { }
+            try { for (int k; (k = x.GetStream().Read(b, 0, b.Length)) > 0; ) { n += k; y.GetStream().Write(b, 0, k); } } catch { x.Close(); y.Close(); } // um lado morreu: solta o outro
             try { y.Client.Shutdown(System.Net.Sockets.SocketShutdown.Send); } catch { }
             lock (trava) File.AppendAllText(arq, t + " " + n + "\r\n");
         }) { IsBackground = true }.Start();

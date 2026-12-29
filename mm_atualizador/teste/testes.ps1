@@ -2,6 +2,8 @@
 # instala, desinstala, enche o disco e derruba servicos. As chaves nascem e morrem aqui.
 param([Parameter(Mandatory)][ValidateSet('A','B','C','D')][string]$Grupo, [Parameter(Mandatory)][string]$Novo, [Parameter(Mandatory)][string]$Velho, [Parameter(Mandatory)][string]$Saida)
 $ErrorActionPreference = 'Stop'
+# IP da propria maquina: vindo de 127.0.0.1, o servidor de conexao trata o pedido como comando de manutencao e nao responde
+$ip = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).IPv4Address.IPAddress
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'So roda na maquina descartavel do GitHub Actions.' }
 $raiz = Split-Path $PSScriptRoot -Parent                      # mm_atualizador
 $t = 'C:\mmteste'; $web = "$t\web"; $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -15,12 +17,12 @@ function Titulo($x) { Diz "--- $x" }
 
 # ---------- ambiente isolado ----------
 New-NetFirewallRule -DisplayName 'teste sem servidor MM' -Direction Outbound -Action Block -RemoteAddress 164.152.242.88 | Out-Null
-Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n127.0.0.1 remoto.mmassistencia.com.br`r`n127.0.0.1 atualizador.teste"
+Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n$ip remoto.mmassistencia.com.br`r`n$ip atualizador.teste"
 Confere 'servidor da MM bloqueado nesta maquina' (-not (Test-NetConnection 164.152.242.88 -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue))
 foreach ($n in 'Assinador', 'ServidorTeste', 'Falso') { & $csc /nologo "/out:$t\$n.exe" /reference:System.ServiceProcess.dll "$PSScriptRoot\$n.cs"; if ($LASTEXITCODE) { throw "csc $n" } }
 $pub1 = & "$t\Assinador.exe" chave "$t\k1.bin"; $pub2 = & "$t\Assinador.exe" chave "$t\k2.bin"; $null = & "$t\Assinador.exe" chave "$t\k3.bin"
 function Compila-Atualizador($serie, $saida, $endereco = 'https://atualizador.teste:8443/') {
-  Set-Content "$t\config.txt" "endereco=$endereco`r`nconexao=127.0.0.1`r`nserie=$serie`r`nchave1=$pub1`r`nchave2=$pub2" -Encoding ASCII
+  Set-Content "$t\config.txt" "endereco=$endereco`r`nconexao=$ip`r`nserie=$serie`r`nchave1=$pub1`r`nchave2=$pub2" -Encoding ASCII
   & "$raiz\fonte\compilar.ps1" -Config "$t\config.txt" -Saida $saida -Teste
 }
 Compila-Atualizador 1 "$t\AtualizadorMM.exe"
@@ -36,7 +38,7 @@ Liga-Servidor
 $z = "$t\hbbs.zip"; Invoke-WebRequest https://github.com/rustdesk/rustdesk-server/releases/download/1.1.16/rustdesk-server-windows-x86_64-unsigned.zip -OutFile $z
 if ((Get-FileHash $z -Algorithm SHA256).Hash -ne 'b865a3a62fc8755b45480c508f1c4871c3338590408dda8c58c7e9c373b7adb0') { throw 'servidor de conexao: soma nao confere' }
 Expand-Archive $z "$t\hbbs"; $hb = Split-Path (Get-ChildItem "$t\hbbs" -Recurse -Filter hbbs.exe)[0].FullName
-Start-Process "$hb\hbbs.exe" -ArgumentList '-r', '127.0.0.1' -WorkingDirectory $hb -WindowStyle Hidden
+Start-Process "$hb\hbbs.exe" -ArgumentList '-r', $ip -WorkingDirectory $hb -WindowStyle Hidden
 Start-Process "$hb\hbbr.exe" -WorkingDirectory $hb -WindowStyle Hidden
 for ($i = 0; $i -lt 30 -and -not (Test-Path "$hb\id_ed25519.pub"); $i++) { Start-Sleep 1 }
 $chave = (Get-Content "$hb\id_ed25519.pub" -Raw).Trim()
@@ -52,7 +54,7 @@ function Instala-MM($pacote) {
   if ((Servico) -ne 'Running') { throw 'MM Remoto nao instalou' }
 }
 function Configura-MM {
-  foreach ($o in @('custom-rendezvous-server', '127.0.0.1'), @('relay-server', '127.0.0.1'), @('key', $chave), @('api-server', 'https://remoto.mmassistencia.com.br'), @('direct-server', 'Y'), @('verification-method', 'use-both-passwords')) { [void](Invoke-MM --option $o[0] $o[1]) }
+  foreach ($o in @('custom-rendezvous-server', $ip), @('relay-server', $ip), @('key', $chave), @('api-server', 'https://remoto.mmassistencia.com.br'), @('direct-server', 'Y'), @('verification-method', 'use-both-passwords')) { [void](Invoke-MM --option $o[0] $o[1]) }
   $script:senhaTeste = [guid]::NewGuid().ToString('N').Substring(0, 16)
   for ($i = 0; $i -lt 10 -and (Invoke-MM --password $senhaTeste) -notmatch 'Done'; $i++) { Start-Sleep 3 }
   Restart-Service MMRemoto; Start-Sleep 12
@@ -184,7 +186,7 @@ if ($Grupo -eq 'B') {
     if ($passo -in 'baixando', 'montando') {
       $r = Roda; $tenho = $s; Inteiro "na conferencia seguinte termina (codigo $r)" $tenho; Ultimas 4
     }
-    Remove-Item "$web\mm-remoto-$s.zip"
+    Remove-Item "$web\mm-remoto-$s.zip" -ErrorAction SilentlyContinue
   }
   Titulo 'atualizador morto no meio, sem desligar o PC'
   $s++; Novo-Pacote $s; Publica $s; Gancho 'parar_em=meio'; $null = Roda
