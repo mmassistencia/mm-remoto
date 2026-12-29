@@ -1,0 +1,52 @@
+# Testes do Atualizador MM em maquinas descartaveis. Nao publica nada: so guarda o resultado e as telas.
+name: MM Atualizador - testes
+
+on:
+  push:
+    branches: [fase2-visual]
+    paths: ["mm_atualizador/**", "mm_instalador/**", ".github/workflows/mm-atualizador.yml"]
+
+permissions:
+  contents: read
+  actions: read # baixar pacotes ja compilados
+
+jobs:
+  testes:
+    name: Grupo ${{ matrix.grupo }}
+    runs-on: windows-2022
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [A, B, C, D]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: mm-remoto-windows-x64
+          path: novo
+          run-id: "52451675372" # serie 10
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: mm-remoto-windows-x64
+          path: velho
+          run-id: "51408659325" # sem serie, igual ao que esta nos clientes
+          github-token: ${{ github.token }}
+
+      - name: Testar
+        shell: powershell
+        run: >
+          ./mm_atualizador/teste/testes.ps1 -Grupo ${{ matrix.grupo }} -Saida "$pwd/resultado"
+          -Novo (Get-ChildItem novo -Filter *.exe | Select-Object -First 1).FullName
+          -Velho (Get-ChildItem velho -Filter *.exe | Select-Object -First 1).FullName
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: resultado-${{ matrix.grupo }}
+          path: resultado
