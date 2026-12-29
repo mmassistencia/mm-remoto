@@ -105,9 +105,9 @@ Start-Sleep 8
 Confere 'instalou e o servico esta rodando' ((Get-Service MMRemoto -ErrorAction SilentlyContinue).Status -eq 'Running')
 $serie = Get-Content 'C:\Program Files\MMRemoto\data\flutter_assets\assets\mm_serie.txt' -ErrorAction SilentlyContinue
 Confere "serie da MM no pacote instalado: $serie" ([int]("0$serie") -gt 0)
-function Rd { (& $exe @args | Out-String).Trim() }
-foreach ($o in @('custom-rendezvous-server', '127.0.0.1'), @('relay-server', '127.0.0.1'), @('key', $chave), @('api-server', 'http://127.0.0.1:21114')) { [void](Rd --option $o[0] $o[1]) }
-$id = Rd --get-id
+function Invoke-MM { (& $exe @args | Out-String).Trim() }
+foreach ($o in @('custom-rendezvous-server', '127.0.0.1'), @('relay-server', '127.0.0.1'), @('key', $chave), @('api-server', 'http://127.0.0.1:21114')) { [void](Invoke-MM --option $o[0] $o[1]) }
+$id = Invoke-MM --get-id
 Confere 'programa informa o ID' ($id -match '^\d{6,}$')
 Restart-Service MMRemoto; Start-Sleep 12
 
@@ -125,14 +125,14 @@ foreach ($t in @('claro', $true), @('escuro', $false)) {
 }
 
 # 7. Same config after installing over itself
-$antes = Rd --get-id
+$antes = Invoke-MM --get-id
 Fecha-Janelas
 $h1 = (Get-Item $exe).LastWriteTimeUtc
 Start-Process $Pacote -ArgumentList '--silent-install'; Start-Sleep 60
 for ($i = 0; $i -lt 30 -and (Get-Service MMRemoto -ErrorAction SilentlyContinue).Status -ne 'Running'; $i++) { Start-Sleep 2 }
 Start-Sleep 6
-Confere 'instalar por cima mantem o ID' ((Rd --get-id) -eq $antes)
-Confere 'instalar por cima mantem o servidor configurado' ((Rd --option custom-rendezvous-server) -eq '127.0.0.1')
+Confere 'instalar por cima mantem o ID' ((Invoke-MM --get-id) -eq $antes)
+Confere 'instalar por cima mantem o servidor configurado' ((Invoke-MM --option custom-rendezvous-server) -eq '127.0.0.1')
 
 # 8. Uninstall removes the MM shortcuts and keeps the PC key
 $desk = "$env:PUBLIC\Desktop\MM Remoto.lnk"; $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\MM Remoto.lnk"
