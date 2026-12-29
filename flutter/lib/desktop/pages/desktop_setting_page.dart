@@ -2663,7 +2663,7 @@ class _AboutState extends State<_About> {
               ).marginOnly(bottom: 8),
               _aboutLine('Version',
                   serie.isEmpty ? version : '$version (MM $serie)'),
-              _aboutLine('Build Date', buildDate),
+              _aboutLine('Build Date', MM.dataBr(buildDate)),
               _aboutLine('ID', myId),
               if (!isWeb) _aboutLine('Fingerprint', fingerprint),
               const MMContatos().marginOnly(top: 10, bottom: 14),
@@ -2690,27 +2690,33 @@ Widget _Card(
       Flexible(
         child: SizedBox(
           width: _kCardFixedWidth,
-          child: Card(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                        child: Text(
-                      translate(title),
-                      textAlign: TextAlign.start,
-                      style: const TextStyle(
-                        fontSize: _kTitleFontSize,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    )),
-                    ...?title_suffix
-                  ],
-                ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
-                ...children
-                    .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
-              ],
-            ).marginOnly(bottom: 10),
+          child: Builder(
+            builder: (context) => Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(color: MM.linha(context))),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                          child: Text(
+                        translate(title),
+                        textAlign: TextAlign.start,
+                        style: const TextStyle(
+                          fontSize: _kTitleFontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )),
+                      ...?title_suffix
+                    ],
+                  ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
+                  ...children
+                      .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
+                ],
+              ).marginOnly(bottom: 10),
+            ),
           ).marginOnly(left: _kCardLeftMargin, top: 15),
         ),
       ),
@@ -2821,7 +2827,11 @@ Widget _Radio<T>(BuildContext context,
   return GestureDetector(
     child: Row(
       children: [
-        Radio<T>(value: value, groupValue: groupValue, onChanged: onChange2),
+        Radio<T>(
+            value: value,
+            groupValue: groupValue,
+            activeColor: MM.destaque(context),
+            onChanged: onChange2),
         Expanded(
           child: Text(translate(label),
                   overflow: autoNewLine ? null : TextOverflow.ellipsis,

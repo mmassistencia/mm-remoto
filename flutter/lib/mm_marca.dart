@@ -47,6 +47,12 @@ class MM {
   static const String licencaUrl =
       'https://github.com/mmassistencia/mm-remoto/blob/mm-remoto/LICENCE';
 
+  /// "2026-12-29 04:24" becomes "29/12/2026"; anything else is shown as it came.
+  static String dataBr(String d) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(d);
+    return m == null ? d : '${m[3]}/${m[2]}/${m[1]}';
+  }
+
   /// MM package number, written by the build into assets/mm_serie.txt ("0" = not a released build).
   static Future<String> serie() async {
     try {
