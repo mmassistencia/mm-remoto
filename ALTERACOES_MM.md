@@ -30,6 +30,7 @@ Para ver tudo: `git diff c8fcee5 -- . ":(exclude)libs/hbb_common"`
 | `flutter/lib/common.dart` | Tema claro e escuro com as cores da MM; botão principal laranja | Visual aprovado |
 | `flutter/lib/desktop/pages/desktop_home_page.dart` | "Seu ID", destaque de ID e senha, cartões de aviso; crédito sai do topo | Visual aprovado; o crédito está no Sobre |
 | `flutter/lib/desktop/pages/connection_page.dart`, `flutter/lib/common/widgets/connection_page_title.dart` | Cartão "Acessar outro computador" e bolinha verde | Visual aprovado |
+| `flutter/lib/common/widgets/peers_view.dart`, `peer_tab_page.dart` | Lista vazia sem a carinha triste; aba escolhida em azul | Visual aprovado |
 | `flutter/lib/desktop/pages/desktop_setting_page.dart` | Tela Sobre; destaque legível no escuro | Contatos da MM, licença e código-fonte |
 | `flutter/lib/desktop/pages/server_page.dart` | Faixa do técnico conectado em azul da MM | Tirar o azul-turquesa |
 | `flutter/lib/desktop/pages/install_page.dart` | Link da licença | Apontava para o site do RustDesk |

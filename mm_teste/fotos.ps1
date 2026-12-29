@@ -56,6 +56,12 @@ function Foto($h, $nome, $w = 800, $a = 600) {
   $g.Dispose(); $b.Dispose()
   Confere "foto $nome ($($r.Rt - $r.L)x$($r.B - $r.T))" ($cores.Count -gt 3)
 }
+# A click that misses must not count as a photo of the next screen
+function Diferente($a, $b) {
+  $x = New-Object Drawing.Bitmap "$Saida\$a.png"; $y = New-Object Drawing.Bitmap "$Saida\$b.png"; $n = 0
+  for ($i = 20; $i -lt 780; $i += 8) { for ($k = 40; $k -lt 580; $k += 8) { if ($x.GetPixel($i, $k) -ne $y.GetPixel($i, $k)) { $n++ } } }
+  $x.Dispose(); $y.Dispose(); $n -gt 150
+}
 function Clica($h, $x, $y) {
   $r = New-Object W+R; [void][W]::GetWindowRect($h, [ref]$r); [void][W]::SetForegroundWindow($h)
   [void][W]::SetCursorPos($r.L + $x, $r.T + $y); Start-Sleep -Milliseconds 400
@@ -118,10 +124,13 @@ foreach ($t in @('claro', $true), @('escuro', $false)) {
   Start-Sleep 5
   Foto $j.H "principal_$($t[0])_normal"; Foto $j.H "principal_$($t[0])_estreita" 520 600
   [void][W]::MoveWindow($j.H, 60, 40, 800, 600, $true); Start-Sleep 2
-  Clica $j.H 184 198                       # the three dots beside the ID open Settings
+  Clica $j.H 182 214                       # the three dots beside the ID open Settings
   Foto $j.H "configuracoes_$($t[0])_normal"
-  foreach ($y in 0..7) { Clica $j.H 90 (130 + 42 * $y) }  # last page that exists = About
-  Foto $j.H "sobre_$($t[0])_normal"; Foto $j.H "sobre_$($t[0])_estreita" 520 600
+  Confere "abriu Configuracoes ($($t[0]))" (Diferente "principal_$($t[0])_normal" "configuracoes_$($t[0])_normal")
+  foreach ($y in 0..8) { Clica $j.H 90 (102 + 42 * $y) }  # last page that exists = About
+  Foto $j.H "sobre_$($t[0])_normal"
+  Confere "abriu Sobre ($($t[0]))" (Diferente "configuracoes_$($t[0])_normal" "sobre_$($t[0])_normal")
+  Foto $j.H "sobre_$($t[0])_estreita" 520 600
 }
 
 # 7. Same config after installing over itself

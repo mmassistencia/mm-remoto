@@ -107,7 +107,7 @@ jobs:
       # Fails in 2 minutes instead of 30 when a changed screen does not compile
       - name: Conferir as telas alteradas
         working-directory: flutter
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/mm_marca.dart lib/common.dart lib/common/widgets/connection_page_title.dart lib/desktop/pages/connection_page.dart lib/desktop/pages/desktop_home_page.dart lib/desktop/pages/desktop_setting_page.dart lib/desktop/pages/install_page.dart lib/desktop/pages/server_page.dart lib/desktop/widgets/tabbar_widget.dart
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/mm_marca.dart lib/common.dart lib/common/widgets/connection_page_title.dart lib/common/widgets/peers_view.dart lib/common/widgets/peer_tab_page.dart lib/desktop/pages/connection_page.dart lib/desktop/pages/desktop_home_page.dart lib/desktop/pages/desktop_setting_page.dart lib/desktop/pages/install_page.dart lib/desktop/pages/server_page.dart lib/desktop/widgets/tabbar_widget.dart
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
