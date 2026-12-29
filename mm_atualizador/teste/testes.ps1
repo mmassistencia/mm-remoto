@@ -255,13 +255,14 @@ if ($Grupo -eq 'C') {
 if ($Grupo -eq 'D') {
   Titulo 'instalador'
   Desinstala-MM
-  # O instalador fala com o endereco fixo da MM: aqui esse endereco passa a ser esta propria maquina
-  Remove-NetFirewallRule -DisplayName 'teste sem servidor MM'
-  $if = (Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1).ifIndex
+  # O instalador fala com o endereco fixo da MM: aqui esse endereco passa a ser esta propria maquina.
+  # O bloqueio de saida continua ligado: se o endereco nao ficar preso aqui, a conexao falha em vez de sair.
+  $if = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).InterfaceIndex
   New-NetIPAddress -InterfaceIndex $if -IPAddress 164.152.242.88 -PrefixLength 32 -SkipAsSource $true | Out-Null; Start-Sleep 5
-  $rota = (Find-NetRoute -RemoteIPAddress 164.152.242.88 | Select-Object -First 1).InterfaceAlias
-  if ($rota -notmatch 'Loopback') { throw "o endereco da MM nao esta preso nesta maquina ($rota)" }
-  Confere 'endereco da MM preso nesta maquina' $true "($rota)"
+  $c = New-Object Net.Sockets.TcpClient; $c.Connect('164.152.242.88', 443); $daqui = $c.Client.LocalEndPoint.Address.ToString() -eq '164.152.242.88'
+  $tls = New-Object Net.Security.SslStream $c.GetStream(); $tls.AuthenticateAsClient('atualizador.teste'); $meu = $tls.RemoteCertificate.GetCertHashString() -eq $cert.Thumbprint; $c.Close()
+  if (-not ($daqui -and $meu)) { throw 'o endereco da MM nao esta preso nesta maquina' }
+  Confere 'endereco da MM preso nesta maquina, com o bloqueio de saida ligado' $true
   Novo-Pacote 41; New-Item -ItemType Directory "$t\inst" | Out-Null; Copy-Item "$web\mm-remoto-41.zip" "$t\inst"; Publica 41 @{} 'k1' 'mm-remoto' "$t\inst\mm-remoto.txt"
   & "$raiz\..\mm_instalador\fonte\compilar.ps1" -Pacote "$t\inst" -Atualizador "$t\AtualizadorMM.exe" -Saida "$t\Instalar.exe" | Out-Null
   function Roda-Instalador { $p = Start-Process "$t\Instalar.exe" -ArgumentList '--silencioso' -PassThru; if (-not $p.WaitForExit(600000)) { return 'demorou' }; $p.ExitCode }
