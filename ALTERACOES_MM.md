@@ -46,3 +46,7 @@ Não mudou: servidor, chaves, senhas, protocolo, permissões, aceite de conexão
 ## Série da MM
 
 É o número da execução do `mm-remoto.yml`: sempre cresce e não se repete. Aparece no Sobre e, no PC instalado, em `data\flutter_assets\assets\mm_serie.txt`. Valor 0 é código sem compilação oficial. Não renomeie o `mm-remoto.yml`, porque a contagem recomeçaria.
+
+## Atualizador MM (protótipo, 29/12/2026)
+
+`mm_atualizador/` e `mm_instalador/` são programas à parte: não mudam o código do MM Remoto. Só em teste, com chaves de teste geradas em cada execução de `.github/workflows/mm-atualizador.yml`.
