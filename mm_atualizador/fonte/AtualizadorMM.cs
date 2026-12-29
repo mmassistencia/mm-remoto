@@ -845,6 +845,7 @@ static class MMRemoto
         if (p == "")
         {
             // Sem anotacao, mas falta a pasta e existe a anterior: poe de volta (nao vale para desinstalado)
+            if (atual) ApagarPasta(Nova); // sobra de uma montagem interrompida
             if (atual || !anterior || !NoRegistro) return false;
             Reg.Diz("pasta do MM Remoto sumiu: voltando a anterior");
             if (Mover(Anterior, Atual)) Subir();

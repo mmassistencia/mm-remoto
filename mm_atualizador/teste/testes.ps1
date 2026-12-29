@@ -3,7 +3,8 @@
 param([Parameter(Mandatory)][ValidateSet('A','B','C','D')][string]$Grupo, [Parameter(Mandatory)][string]$Novo, [Parameter(Mandatory)][string]$Velho, [Parameter(Mandatory)][string]$Saida)
 $ErrorActionPreference = 'Stop'
 # IP da propria maquina: vindo de 127.0.0.1, o servidor de conexao trata o pedido como comando de manutencao e nao responde
-$ip = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).IPv4Address.IPAddress
+$placa = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex
+$ip = (Get-NetIPAddress -InterfaceIndex $placa -AddressFamily IPv4 | Select-Object -First 1).IPAddress
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'So roda na maquina descartavel do GitHub Actions.' }
 $raiz = Split-Path $PSScriptRoot -Parent                      # mm_atualizador
 $t = 'C:\mmteste'; $web = "$t\web"; $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -270,8 +271,7 @@ if ($Grupo -eq 'D') {
   Desinstala-MM
   # O instalador fala com o endereco fixo da MM: aqui esse endereco passa a ser esta propria maquina.
   # O bloqueio de saida continua ligado: se o endereco nao ficar preso aqui, a conexao falha em vez de sair.
-  $if = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).InterfaceIndex
-  New-NetIPAddress -InterfaceIndex $if -IPAddress 164.152.242.88 -PrefixLength 32 -SkipAsSource $true | Out-Null; Start-Sleep 5
+  New-NetIPAddress -InterfaceIndex $placa -IPAddress 164.152.242.88 -PrefixLength 32 -SkipAsSource $true | Out-Null; Start-Sleep 5
   $c = New-Object Net.Sockets.TcpClient; $c.Connect('164.152.242.88', 443); $daqui = $c.Client.LocalEndPoint.Address.ToString() -eq '164.152.242.88'
   $tls = New-Object Net.Security.SslStream $c.GetStream(); $tls.AuthenticateAsClient('atualizador.teste'); $meu = $tls.RemoteCertificate.GetCertHashString() -eq $cert.Thumbprint; $c.Close()
   if (-not ($daqui -and $meu)) { throw 'o endereco da MM nao esta preso nesta maquina' }
