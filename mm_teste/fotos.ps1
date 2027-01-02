@@ -133,52 +133,51 @@ foreach ($t in @('claro', $true), @('escuro', $false)) {
   Foto $j.H "sobre_$($t[0])_estreita" 520 600
 }
 
-# 6b. "Stop service" must not be in the tray icon menu (it deletes the service and cuts remote access)
+# 6b. "Stop service" must not be in the tray icon menu (it deletes the service and cuts remote access).
+# A real right click on the icon, like a person: the icon ignores simulated messages.
 Add-Type @'
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class Menu {
+  [StructLayout(LayoutKind.Sequential)] public struct Id { public int cb; public IntPtr h; public uint uid; public Guid g; }
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
+  [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Id i, out R r);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
-  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetMenuString(IntPtr m, uint i, StringBuilder s, int n, uint f);
-  public static string Visto = "";
-  public static List<string> Itens(uint pid) {          // right click on the icon, then read the open menu
-    for (IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "tray_icon_app", null); h != IntPtr.Zero; h = FindWindowEx(IntPtr.Zero, h, "tray_icon_app", null)) {
-      uint p; GetWindowThreadProcessId(h, out p); if (p != pid) continue;
-      Visto += " janela do icone " + h + ";";
-      PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x0204); PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x0205);
-      for (int t = 0; t < 30; t++) {
-        System.Threading.Thread.Sleep(200);
-        for (IntPtr w = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "#32768", null); w != IntPtr.Zero; w = FindWindowEx(IntPtr.Zero, w, "#32768", null)) {
-          uint q; GetWindowThreadProcessId(w, out q); if (q != pid) continue;
-          IntPtr m = SendMessage(w, 0x01E1, IntPtr.Zero, IntPtr.Zero); var l = new List<string>();
-          for (int i = 0; i < GetMenuItemCount(m); i++) { var s = new StringBuilder(200); GetMenuString(m, (uint)i, s, 200, 0x400); l.Add(s.ToString()); }
-          PostMessage(h, 0x001F, IntPtr.Zero, IntPtr.Zero); return l;
-        }
-      }
+  public static int[] Lugar() {
+    for (IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "tray_icon_app", null); h != IntPtr.Zero; h = FindWindowEx(IntPtr.Zero, h, "tray_icon_app", null))
+      for (uint u = 0; u < 10; u++) { var i = new Id { h = h, uid = u }; i.cb = Marshal.SizeOf(i); R r; if (Shell_NotifyIconGetRect(ref i, out r) >= 0 && r.Rt > r.L) return new[] { (r.L + r.Rt) / 2, (r.T + r.B) / 2 }; }
+    return new int[0];
+  }
+  public static List<string> Itens() {
+    var l = new List<string>();
+    for (IntPtr w = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "#32768", null); w != IntPtr.Zero; w = FindWindowEx(IntPtr.Zero, w, "#32768", null)) {
+      if (!IsWindowVisible(w)) continue;
+      IntPtr m = SendMessage(w, 0x01E1, IntPtr.Zero, IntPtr.Zero);
+      for (int i = 0; i < GetMenuItemCount(m); i++) { var s = new StringBuilder(200); GetMenuString(m, (uint)i, s, 200, 0x400); l.Add(s.ToString()); }
     }
-    return new List<string>();
+    return l;
   }
 }
 '@
-function Icone { @(Get-CimInstance Win32_Process -Filter "Name='MMRemoto.exe'" | Where-Object CommandLine -match '--tray') }
-# The icon only answers a click when the taskbar has it: start both if missing, and try again after restarting the taskbar
+Fecha-Janelas
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer' EnableAutoTray 0 -Type DWord   # show every icon
+Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 8
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+if (-not (Get-CimInstance Win32_Process -Filter "Name='MMRemoto.exe'" | Where-Object CommandLine -match '--tray')) { Start-Process $exe -ArgumentList '--tray'; Start-Sleep 8 }
+$lugar = [Menu]::Lugar(); Diz "Lugar do icone: $($lugar -join ',')"
 $itens = @()
-foreach ($vez in 1..3) {
-  if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 10 }
-  if (-not (Icone)) { Start-Process $exe -ArgumentList '--tray'; Start-Sleep 8 }
-  [Menu]::Visto = ''
-  $itens = @(Icone | ForEach-Object { [Menu]::Itens($_.ProcessId) })
-  Diz "Tentativa ${vez}: processos do icone $((Icone).Count), sessao $((Get-Process -Id $PID).SessionId), barra $(@(Get-Process explorer -ErrorAction SilentlyContinue).Count);$([Menu]::Visto)"
-  if ($itens.Count) { break }
-  Tela "menu_tentativa_$vez"
-  Icone | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 10
+if ($lugar.Count) {
+  [void][W]::SetCursorPos($lugar[0], $lugar[1]); Start-Sleep 1
+  [W]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); [W]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 2
+  $itens = @([Menu]::Itens())
 }
+Tela 'menu_do_icone'
 Diz "Menu do icone: $($itens -join ' | ')"
 Confere 'menu do icone so tem Abrir, sem parar o servico' ($itens.Count -eq 1)
+[void][W]::SetCursorPos(500, 300); [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
 Confere 'servico continua rodando' ((Get-Service MMRemoto -ErrorAction SilentlyContinue).Status -eq 'Running')
 
 # 7. Same config after installing over itself
