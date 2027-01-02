@@ -53,11 +53,13 @@ jobs:
       # MM package number: always grows and never repeats (one per workflow run). The app shows it
       # in About and it is installed as data\flutter_assets\assets\mm_serie.txt.
       # Renaming this workflow file would restart the count: do not rename it.
+      # + 10: the updater tests already used 11, 12 and 13, and the updater ignores a lower number.
       - name: Serie da MM
         shell: bash
         run: |
           if [ "${{ github.run_attempt }}" != "1" ]; then echo "Rode uma execucao nova: repetir esta repetiria a serie"; exit 1; fi
-          echo "${{ github.run_number }}" > flutter/assets/mm_serie.txt
+          echo "MM_SERIE=$((${{ github.run_number }} + 10))" >> "$GITHUB_ENV"
+          echo "$((${{ github.run_number }} + 10))" > flutter/assets/mm_serie.txt
 
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -179,7 +181,7 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
           popd
           mkdir -p ./SignOutput
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/mm-remoto-${{ env.VERSION }}-mm${{ github.run_number }}-x86_64.exe
+          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/mm-remoto-${{ env.VERSION }}-mm${{ env.MM_SERIE }}-x86_64.exe
 
       - name: Upload MM Remoto
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

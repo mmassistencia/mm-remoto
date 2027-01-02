@@ -133,6 +133,40 @@ foreach ($t in @('claro', $true), @('escuro', $false)) {
   Foto $j.H "sobre_$($t[0])_estreita" 520 600
 }
 
+# 6b. "Stop service" must not be in the tray icon menu (it deletes the service and cuts remote access)
+Add-Type @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class Menu {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetMenuString(IntPtr m, uint i, StringBuilder s, int n, uint f);
+  public static List<string> Itens(uint pid) {          // right click on the icon, then read the open menu
+    for (IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "tray_icon_app", null); h != IntPtr.Zero; h = FindWindowEx(IntPtr.Zero, h, "tray_icon_app", null)) {
+      uint p; GetWindowThreadProcessId(h, out p); if (p != pid) continue;
+      PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x0204); PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x0205);
+      for (int t = 0; t < 30; t++) {
+        System.Threading.Thread.Sleep(200);
+        for (IntPtr w = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "#32768", null); w != IntPtr.Zero; w = FindWindowEx(IntPtr.Zero, w, "#32768", null)) {
+          uint q; GetWindowThreadProcessId(w, out q); if (q != pid) continue;
+          IntPtr m = SendMessage(w, 0x01E1, IntPtr.Zero, IntPtr.Zero); var l = new List<string>();
+          for (int i = 0; i < GetMenuItemCount(m); i++) { var s = new StringBuilder(200); GetMenuString(m, (uint)i, s, 200, 0x400); l.Add(s.ToString()); }
+          PostMessage(h, 0x001F, IntPtr.Zero, IntPtr.Zero); return l;
+        }
+      }
+    }
+    return new List<string>();
+  }
+}
+'@
+$icone = @(Get-CimInstance Win32_Process -Filter "Name='MMRemoto.exe'" | Where-Object CommandLine -match '--tray')
+$itens = @($icone | ForEach-Object { [Menu]::Itens($_.ProcessId) })
+Diz "Menu do icone: $($itens -join ' | ')"
+Confere 'menu do icone so tem Abrir, sem parar o servico' ($itens.Count -eq 1)
+Confere 'servico continua rodando' ((Get-Service MMRemoto -ErrorAction SilentlyContinue).Status -eq 'Running')
+
 # 7. Same config after installing over itself
 $antes = Invoke-MM --get-id
 Fecha-Janelas

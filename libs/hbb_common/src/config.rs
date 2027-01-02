@@ -79,7 +79,12 @@ lazy_static::lazy_static! {
     pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
     pub static ref OVERWRITE_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
     pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
-    pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+    // MM Remoto: sem "Parar servico" no icone e nas Configuracoes, porque ele apaga o servico e derruba o acesso remoto.
+    // "Iniciar" continua aparecendo se o servico estiver parado.
+    pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([(
+        keys::OPTION_HIDE_STOP_SERVICE.to_owned(),
+        "Y".to_owned(),
+    )]));
 }
 
 #[cfg(target_os = "android")]
@@ -3030,6 +3035,7 @@ pub mod keys {
     pub const OPTION_DISABLE_CHANGE_PERMANENT_PASSWORD: &str = "disable-change-permanent-password";
     pub const OPTION_DISABLE_CHANGE_ID: &str = "disable-change-id";
     pub const OPTION_DISABLE_UNLOCK_PIN: &str = "disable-unlock-pin";
+    pub const OPTION_HIDE_STOP_SERVICE: &str = "hide-stop-service";
 
     // proxy settings
     // The following options are not real keys, they are just used for custom client advanced settings.
