@@ -143,9 +143,11 @@ public static class Menu {
   [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetMenuString(IntPtr m, uint i, StringBuilder s, int n, uint f);
+  public static string Visto = "";
   public static List<string> Itens(uint pid) {          // right click on the icon, then read the open menu
     for (IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "tray_icon_app", null); h != IntPtr.Zero; h = FindWindowEx(IntPtr.Zero, h, "tray_icon_app", null)) {
       uint p; GetWindowThreadProcessId(h, out p); if (p != pid) continue;
+      Visto += " janela do icone " + h + ";";
       PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x0204); PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x0205);
       for (int t = 0; t < 30; t++) {
         System.Threading.Thread.Sleep(200);
@@ -161,8 +163,20 @@ public static class Menu {
   }
 }
 '@
-$icone = @(Get-CimInstance Win32_Process -Filter "Name='MMRemoto.exe'" | Where-Object CommandLine -match '--tray')
-$itens = @($icone | ForEach-Object { [Menu]::Itens($_.ProcessId) })
+function Icone { @(Get-CimInstance Win32_Process -Filter "Name='MMRemoto.exe'" | Where-Object CommandLine -match '--tray') }
+# The icon only answers a click when the taskbar has it: start both if missing, and try again after restarting the taskbar
+$itens = @()
+foreach ($vez in 1..3) {
+  if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 10 }
+  if (-not (Icone)) { Start-Process $exe -ArgumentList '--tray'; Start-Sleep 8 }
+  [Menu]::Visto = ''
+  $itens = @(Icone | ForEach-Object { [Menu]::Itens($_.ProcessId) })
+  Diz "Tentativa ${vez}: processos do icone $((Icone).Count), sessao $((Get-Process -Id $PID).SessionId), barra $(@(Get-Process explorer -ErrorAction SilentlyContinue).Count);$([Menu]::Visto)"
+  if ($itens.Count) { break }
+  Tela "menu_tentativa_$vez"
+  Icone | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 10
+}
 Diz "Menu do icone: $($itens -join ' | ')"
 Confere 'menu do icone so tem Abrir, sem parar o servico' ($itens.Count -eq 1)
 Confere 'servico continua rodando' ((Get-Service MMRemoto -ErrorAction SilentlyContinue).Status -eq 'Running')
